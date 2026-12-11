@@ -6,8 +6,8 @@
 # alpine 默认没有 bash，因此 shebang 用 sh，再 exec 切换到 bash
 
 set -eE
-confhome=https://raw.githubusercontent.com/bin456789/reinstall/main
-confhome_cn=https://cnb.cool/bin456789/reinstall/-/git/raw/main
+confhome=https://raw.githubusercontent.com/anjayavps/anjay/main
+confhome_cn=https://raw.githubusercontent.com/anjayavps/anjay/main
 # confhome_cn=https://www.ghproxy.cc/https://raw.githubusercontent.com/bin456789/reinstall/main
 
 # 国内软件源镜像主机，可用 --mirror 覆盖
@@ -5657,14 +5657,9 @@ EOF
             exit 1
         }
 
-        # ssh -Q key
-        # https://github.com/alpinelinux/alpine-conf/blob/master/setup-user.in#L31
-        # https://man.openbsd.org/sshd#AUTHORIZED_KEYS_FILE_FORMAT
-        # 根据官方文档，第一列 options 字段可选
-        # Public keys consist of the following space-separated fields: options, keytype, base64-encoded key, comment.
-        # The options field is optional.
+        # https://manpages.debian.org/testing/openssh-server/authorized_keys.5.en.html#AUTHORIZED_KEYS_FILE_FORMAT
         is_valid_ssh_key() {
-            grep -qE '^([^[:space:]]+[[:space:]]+)?(ecdsa|rsa|ssh|sk-ecdsa|sk-ssh)-' <<<"$1"
+            grep -qE '^(ecdsa-sha2-nistp(256|384|521)|ssh-(ed25519|rsa)) ' <<<"$1"
         }
 
         [ -n "$2" ] || ssh_key_error_and_exit "Need value for $1"
@@ -5863,33 +5858,21 @@ done
 # 检查必须的参数
 verify_os_args
 
-# 用户名密码
+# 用户名密码 (otomatis, tanpa prompt)
+# Hanya dipakai untuk SSH ke environment installer; TIDAK memengaruhi login Windows dari image.
 if ! { is_netboot_xyz || [ "$distro" = talos ]; }; then
-    need_prompt_username=false
-    need_prompt_password=false
+    # 用户名: kosong -> administrator (windows) / root (lainnya, termasuk dd)
     if [ -z "$username" ]; then
-        need_prompt_username=true
-    fi
-    if [ -z "$password" ] && [ -z "$ssh_keys" ]; then
-        need_prompt_password=true
-    fi
-
-    # 提示
-    if $need_prompt_username || $need_prompt_password; then
-        case "$distro" in
-        dd) show_dd_tips ;;
-        fnos) show_fnos_tips ;;
-        esac
+        if [ "$distro" = windows ]; then
+            username=administrator
+        else
+            username=root
+        fi
     fi
 
-    # 用户名
-    if $need_prompt_username; then
-        prompt_username
-    fi
-
-    # 密码
-    if $need_prompt_password; then
-        prompt_password
+    # 密码: kosong -> password acak
+    if [ -z "$ssh_keys" ] && [ -z "$password" ]; then
+        password=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c16)
     fi
 fi
 
